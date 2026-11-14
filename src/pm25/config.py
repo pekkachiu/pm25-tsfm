@@ -166,3 +166,12 @@ WEB_MODELS = {
 }
 WEB_DECIMALS = 1  # forecasts are rounded for size; metrics are computed before rounding
 REGION_ZH = {"northern": "北部", "central": "中部", "yunchianan": "雲嘉南", "kaoping": "高屏"}
+
+# "Closing the gap" figure: each Chronos-2 step against XGBoost given the same inputs.
+# (label, model, baseline); the gaps are read from the DM test tables of every test year.
+GAP_LADDER = (
+    ("Zero-shot\n(PM2.5 only)", "chronos2_uni", "xgboost"),
+    ("+ past\ncovariates", "chronos2_cov", "xgboost"),
+    ("+ NWP wind\nforecast", "chronos2_wind_nwp", "xgboost_nwp"),
+    ("Fine-tuned\n+ NWP", "chronos2_ft_nwp", "xgboost_nwp"),
+)
