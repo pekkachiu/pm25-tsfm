@@ -24,7 +24,7 @@ MODEL_ORDER = (
     "chronos2_wind_bestmatch", "chronos2_wind_oracle", "chronos2_ft_uni", "chronos2_ft_cov",
     "chronos2_ft_nwp", "xgboost_spatial", "xgboost_spatial_all", "xgboost_spatial_nwp",
     "chronos2_spatial", "chronos2_spatial_region", "chronos2_spatial_all",
-    "chronos2_spatial_nwp",
+    "chronos2_spatial_nwp", "chronos2_ft_spatial_nwp",
 )
 # Fixed categorical order (validated palette, slots 1-8); colour follows the model family.
 # NWP variants keep their base model's hue and are told apart by hatching / dashes.
@@ -39,14 +39,15 @@ NWP_BASE = {"xgboost_nwp": "xgboost", "lstm_nwp": "lstm", "chronos2_wind_nwp": "
             "xgboost_spatial": "xgboost", "xgboost_spatial_all": "xgboost",
             "xgboost_spatial_nwp": "xgboost", "chronos2_spatial": "chronos2_cov",
             "chronos2_spatial_region": "chronos2_cov", "chronos2_spatial_all": "chronos2_cov",
-            "chronos2_spatial_nwp": "chronos2_cov"}
+            "chronos2_spatial_nwp": "chronos2_cov", "chronos2_ft_spatial_nwp": "chronos2_cov"}
 MODEL_COLORS = {m: BASE_COLORS[NWP_BASE.get(m, m)] for m in MODEL_ORDER}
 HATCHES = {"xgboost_nwp": "///", "lstm_nwp": "///", "chronos2_wind_nwp": "///",
            "chronos2_wind_bestmatch": "...", "chronos2_ft_uni": "xx", "chronos2_ft_cov": "xx",
            "chronos2_ft_nwp": "xx///", "xgboost_spatial": "\\\\",
            "xgboost_spatial_all": "oo", "xgboost_spatial_nwp": "\\\\///",
            "chronos2_spatial": "\\\\", "chronos2_spatial_region": "++",
-           "chronos2_spatial_all": "oo", "chronos2_spatial_nwp": "\\\\///"}
+           "chronos2_spatial_all": "oo", "chronos2_spatial_nwp": "\\\\///",
+           "chronos2_ft_spatial_nwp": "xx\\\\///"}
 DASHED_MODELS = tuple(HATCHES)
 EPISODE_MODELS = ("xgboost_nwp", "chronos2_uni", "chronos2_wind_nwp")
 MONTHLY_MODELS = ("persistence", "xgboost", "chronos2_uni", "chronos2_wind_oracle")

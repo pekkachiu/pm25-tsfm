@@ -6,6 +6,8 @@ Chronos2Pipeline.fit); 2024 windows select the learning rate and the best checkp
 earlier (config.FINETUNE_SPLITS). Run on a GPU:
 
     python -m pm25.models.finetune --variant chronos2_ft_nwp [--test-year 2024]
+
+Phase 6 adds chronos2_ft_spatial_nwp (3 nearest stations' PM2.5 + NWP wind).
 """
 
 import argparse
@@ -28,14 +30,13 @@ from pm25.config import (
     FINETUNE_VALID,
     FINETUNED_DIR,
     FORECAST_LENGTH,
-    PRIMARY_NWP,
-    PROCESSED_DATA_DIR,
     STATIONS,
     TARGET,
     TEST_YEAR,
     TEST_YEARS,
     WIND_FORECAST_COVARIATES,
 )
+from pm25.data.spatial import spatial_columns
 from pm25.paths import finetune_split, for_year
 
 
@@ -150,6 +151,11 @@ def _variants() -> dict[str, FinetuneSpec]:
         FinetuneSpec("chronos2_ft_cov", past_covariates=COVARIATES),
         FinetuneSpec("chronos2_ft_nwp", past_covariates=COVARIATES + WIND_FORECAST_COVARIATES,
                      future_covariates=WIND_FORECAST_COVARIATES),
+        # same inputs as zero-shot chronos2_spatial_nwp: 3 nearest stations' PM2.5 + NWP
+        FinetuneSpec("chronos2_ft_spatial_nwp",
+                     past_covariates=(COVARIATES + spatial_columns("nearest")
+                                      + WIND_FORECAST_COVARIATES),
+                     future_covariates=WIND_FORECAST_COVARIATES),
     ]
     return {s.name: s for s in specs}
 
@@ -158,8 +164,7 @@ FINETUNE_VARIANTS = _variants()
 
 
 def main() -> None:  # pragma: no cover - GPU entry point
-    from pm25.data.io import read_station
-    from pm25.data.wind_forecast import attach_wind_forecast, forecast_dir
+    from pm25.experiment import load_station
     from pm25.models.chronos import _load
 
     parser = argparse.ArgumentParser(description=__doc__)
@@ -170,11 +175,9 @@ def main() -> None:  # pragma: no cover - GPU entry point
     args = parser.parse_args()
     out_dir = Path(for_year(FINETUNED_DIR, args.test_year))
     train, valid = finetune_split(args.test_year)
-    frames = {}
-    for station in (s for group in STATIONS.values() for s in group):
-        df = read_station(Path(PROCESSED_DATA_DIR), station).drop(columns="station")
-        frames[station] = attach_wind_forecast(
-            df, read_station(forecast_dir(PRIMARY_NWP), station))
+    # NWP wind and neighbour PM2.5, exactly as the "finetuned" experiment family loads them
+    frames = {station: load_station(station, "finetuned")
+              for station in (s for group in STATIONS.values() for s in group)}
     for name in args.variant:
         if (out_dir / name).is_dir():  # resume after a disconnected runtime
             print(f"{name}: checkpoint exists, skipped", flush=True)

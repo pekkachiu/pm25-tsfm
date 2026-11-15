@@ -151,6 +151,10 @@ DM_PAIRS = (
     ("chronos2_spatial", "xgboost_spatial"),
     ("chronos2_spatial_all", "xgboost_spatial_all"),
     ("chronos2_spatial_nwp", "xgboost_spatial_nwp"),
+    # Phase 6: fine-tuned Chronos-2 with neighbours + NWP vs without, zero-shot, and XGBoost.
+    ("chronos2_ft_spatial_nwp", "chronos2_ft_nwp"),
+    ("chronos2_ft_spatial_nwp", "chronos2_spatial_nwp"),
+    ("chronos2_ft_spatial_nwp", "xgboost_spatial_nwp"),
 )
 
 # Web demo (GitHub Pages, served from docs/): models shown and their display labels.

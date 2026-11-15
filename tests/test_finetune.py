@@ -96,3 +96,18 @@ def test_finetune_selects_lowest_validation_loss_and_saves(tmp_path):
     assert base.calls[0]["n_train"] == 2 and base.calls[0]["n_val"] > 0
     assert (tmp_path / "ft_nwp.json").exists()
     assert not any((tmp_path / "_runs").glob("*"))  # trainer checkpoints removed
+
+
+def test_spatial_variant_adds_nearest_neighbours_and_future_wind():
+    from pm25.config import WIND_FORECAST_COVARIATES
+    from pm25.data.spatial import spatial_columns
+    from pm25.models.finetune import FINETUNE_VARIANTS
+
+    spec = FINETUNE_VARIANTS["chronos2_ft_spatial_nwp"]
+    assert set(spatial_columns("nearest")) <= set(spec.past_covariates)
+    assert spec.future_covariates == WIND_FORECAST_COVARIATES
+    # same inputs as the zero-shot chronos2_spatial_nwp, so the pair is fair
+    from pm25.experiment import make_models
+    zero_shot = {m.name: m for m in make_models("spatial_chronos")}["chronos2_spatial_nwp"]
+    assert spec.past_covariates == zero_shot._past
+    assert spec.future_covariates == zero_shot._future

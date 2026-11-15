@@ -47,7 +47,8 @@ FAMILIES = ("baseline", "xgboost", "lstm", "chronos", "nwp_xgboost", "nwp_torch"
 FAMILY_NWP = {"nwp_bestmatch": "best_match", "nwp_xgboost": PRIMARY_NWP,
               "nwp_torch": PRIMARY_NWP, "finetuned": PRIMARY_NWP,
               "spatial_xgboost": PRIMARY_NWP, "spatial_chronos": PRIMARY_NWP}
-SPATIAL_FAMILIES = ("spatial_xgboost", "spatial_chronos")
+# "finetuned" also loads neighbours for chronos2_ft_spatial_nwp (other variants ignore them)
+SPATIAL_FAMILIES = ("spatial_xgboost", "spatial_chronos", "finetuned")
 NWP_INPUTS = dict(past_covariates=COVARIATES + WIND_FORECAST_COVARIATES,
                   future_covariates=WIND_FORECAST_COVARIATES)
 NEAREST = spatial_columns("nearest")
