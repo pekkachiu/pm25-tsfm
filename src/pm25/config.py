@@ -175,3 +175,14 @@ GAP_LADDER = (
     ("+ NWP wind\nforecast", "chronos2_wind_nwp", "xgboost_nwp"),
     ("Fine-tuned\n+ NWP", "chronos2_ft_nwp", "xgboost_nwp"),
 )
+
+# Key report figures (pm25.evaluation.key_figures), English labels like the other figures.
+STATION_GAP_PAIR = ("chronos2_ft_nwp", "xgboost_nwp")  # per-station: fine-tuned C2 vs XGB
+ACI_FIGURE_MODELS = {
+    "xgboost_nwp": "XGBoost + NWP",
+    "lstm_nwp": "LSTM + NWP",
+    "chronos2_uni": "Chronos-2 zero-shot",
+    "chronos2_wind_nwp": "Chronos-2 zero-shot + NWP",
+    "chronos2_ft_nwp": "Chronos-2 fine-tuned + NWP",
+}
+NOMINAL_COVERAGE = 0.8  # q10-q90 interval
