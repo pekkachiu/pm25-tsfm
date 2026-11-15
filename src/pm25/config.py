@@ -186,3 +186,12 @@ ACI_FIGURE_MODELS = {
     "chronos2_ft_nwp": "Chronos-2 fine-tuned + NWP",
 }
 NOMINAL_COVERAGE = 0.8  # q10-q90 interval
+
+# Why fine-tuning hurts episodes (pm25.evaluation.ft_diagnosis): error by observed level.
+FT_DIAG_PAIR = ("chronos2_ft_nwp", "chronos2_wind_nwp")  # fine-tuned vs zero-shot, same inputs
+FT_DIAG_MODELS = {
+    "xgboost_nwp": "XGBoost + NWP",
+    "chronos2_wind_nwp": "Chronos-2 zero-shot + NWP",
+    "chronos2_ft_nwp": "Chronos-2 fine-tuned + NWP",
+}
+FT_DIAG_EDGES = (15.0, 30.5, 50.0)  # observed PM2.5 bins: <15, 15-30.5, 30.5-50, >=50
