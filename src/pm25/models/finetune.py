@@ -115,9 +115,17 @@ def finetune(base_pipeline, spec: FinetuneSpec, frames: dict[str, pd.DataFrame],
              learning_rates: tuple[float, ...] = FINETUNE_LEARNING_RATES,
              num_steps: int = FINETUNE_STEPS, batch_size: int = FINETUNE_BATCH_SIZE,
              context_length: int = CONTEXT_LENGTH, horizon: int = FORECAST_LENGTH,
-             val_every_hours: int = FINETUNE_VAL_EVERY_HOURS) -> dict:
+             val_every_hours: int = FINETUNE_VAL_EVERY_HOURS, grad_accum: int = 1) -> dict:
     """Full fine-tuning per learning rate; keeps the run with the lowest best validation
-    loss (each run already restores its best checkpoint) and saves it to out_dir/name."""
+    loss (each run already restores its best checkpoint) and saves it to out_dir/name.
+
+    grad_accum > 1 splits each batch into micro-batches and accumulates their gradients, so
+    the effective batch (and every optimizer step) matches batch_size on a smaller GPU."""
+    if batch_size % grad_accum:
+        raise ValueError(f"batch_size {batch_size} not divisible by grad_accum {grad_accum}")
+    accumulation = ({} if grad_accum == 1 else
+                    {"batch_size": batch_size // grad_accum,
+                     "gradient_accumulation_steps": grad_accum})
     out_dir = Path(out_dir)
     train_inputs = _prepare(training_series(frames, spec, *train), spec, horizon)
     valid_inputs = _prepare(validation_windows(frames, spec, *valid, context_length,
@@ -129,8 +137,8 @@ def finetune(base_pipeline, spec: FinetuneSpec, frames: dict[str, pd.DataFrame],
         tuned = base_pipeline.fit(
             inputs=train_inputs, prediction_length=horizon, validation_inputs=valid_inputs,
             learning_rate=lr, callbacks=[recorder], finetune_mode="full",
-            num_steps=num_steps, batch_size=batch_size, context_length=context_length,
-            output_dir=run_dir)
+            num_steps=num_steps, context_length=context_length, output_dir=run_dir,
+            **({"batch_size": batch_size} | accumulation))
         # the tuned model is in memory; trainer checkpoints (~1 GB per run) are not needed
         shutil.rmtree(run_dir, ignore_errors=True)
         losses[f"{lr:g}"] = min(recorder.losses) if recorder.losses else float("nan")
@@ -138,7 +146,8 @@ def finetune(base_pipeline, spec: FinetuneSpec, frames: dict[str, pd.DataFrame],
             best = (lr, losses[f"{lr:g}"], tuned)
     best[2].save_pretrained(out_dir / spec.name)
     summary = {"variant": spec.name, "best_learning_rate": best[0], "validation_loss": losses,
-               "num_steps": num_steps, "batch_size": batch_size, "train": list(train),
+               "learning_rates": list(learning_rates), "num_steps": num_steps,
+               "batch_size": batch_size, "grad_accum": grad_accum, "train": list(train),
                "valid": list(valid), "n_train_series": len(train_inputs),
                "n_valid_windows": len(valid_inputs)}
     (out_dir / f"{spec.name}.json").write_text(json.dumps(summary, indent=2))
@@ -172,6 +181,10 @@ def main() -> None:  # pragma: no cover - GPU entry point
                         default=sorted(FINETUNE_VARIANTS))
     parser.add_argument("--num-steps", type=int, default=FINETUNE_STEPS)
     parser.add_argument("--test-year", type=int, choices=TEST_YEARS, default=TEST_YEAR)
+    parser.add_argument("--learning-rates", type=float, nargs="+",
+                        default=list(FINETUNE_LEARNING_RATES))
+    parser.add_argument("--grad-accum", type=int, default=1,
+                        help="micro-batches per step (same effective batch on a smaller GPU)")
     args = parser.parse_args()
     out_dir = Path(for_year(FINETUNED_DIR, args.test_year))
     train, valid = finetune_split(args.test_year)
@@ -183,7 +196,9 @@ def main() -> None:  # pragma: no cover - GPU entry point
             print(f"{name}: checkpoint exists, skipped", flush=True)
             continue
         summary = finetune(_load("amazon/chronos-2"), FINETUNE_VARIANTS[name], frames,
-                           out_dir, train=train, valid=valid, num_steps=args.num_steps)
+                           out_dir, train=train, valid=valid, num_steps=args.num_steps,
+                           learning_rates=tuple(args.learning_rates),
+                           grad_accum=args.grad_accum)
         print(json.dumps(summary), flush=True)
 
 
