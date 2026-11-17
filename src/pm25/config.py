@@ -178,6 +178,7 @@ GAP_LADDER = (
     ("+ past\ncovariates", "chronos2_cov", "xgboost"),
     ("+ NWP wind\nforecast", "chronos2_wind_nwp", "xgboost_nwp"),
     ("Fine-tuned\n+ NWP", "chronos2_ft_nwp", "xgboost_nwp"),
+    ("Fine-tuned\n+ neighbours\n+ NWP", "chronos2_ft_spatial_nwp", "xgboost_spatial_nwp"),
 )
 
 # Key report figures (pm25.evaluation.key_figures), English labels like the other figures.

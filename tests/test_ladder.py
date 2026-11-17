@@ -71,3 +71,8 @@ def test_label_above_peaks_and_below_valleys():
     # a valley that is still above the other series keeps its label above
     assert label_above(np.array([8.6, 5.0, 5.0, -1.5]),
                        np.array([6.8, 3.1, 5.4, -2.8])).tolist() == [True, True, True, True]
+    # with another series, labels go away from it even at a peak; near-ties (step 3) use
+    # the peak rule so both labels sit above, on opposite sides
+    assert label_above(np.array([6.8, 3.1, 5.4, -2.8, -2.6]),
+                       np.array([8.6, 5.0, 5.0, -1.5, -1.6])).tolist() == [
+        False, False, True, False, False]

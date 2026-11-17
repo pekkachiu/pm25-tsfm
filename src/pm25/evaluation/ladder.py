@@ -42,20 +42,19 @@ def ladder_table(dm_by_year: dict[int, pd.DataFrame], steps=GAP_LADDER,
     return pd.DataFrame(rows, columns=COLUMNS)
 
 
-def _p_text(p: float) -> str:
-    return "p < 0.001" if p < 0.001 else f"p = {p:.3f}"
-
-
-def label_above(y: np.ndarray, others: np.ndarray | None = None) -> np.ndarray:
-    """Put a point's label above it when it is a peak (at least the mean of its neighbours)
-    or above every other series at that step; below otherwise. Labels then sit away from
-    both its own connecting segments and the other series."""
+def label_above(y: np.ndarray, others: np.ndarray | None = None,
+                tie: float = 0.5) -> np.ndarray:
+    """Put a point's label above it when it is above every other series at that step, below
+    otherwise, so labels sit away from the other series. Where the series are within `tie`
+    points of each other, or there is no other series, peaks (at least the mean of their
+    neighbours) are labelled above and valleys below, away from their own segments."""
     above = []
     for i, yi in enumerate(y):
+        if others is not None and abs(yi - others[i]) >= tie:
+            above.append(bool(yi > others[i]))
+            continue
         neighbours = [y[j] for j in (i - 1, i + 1) if 0 <= j < len(y)]
-        peak = not neighbours or yi >= np.mean(neighbours)
-        upper = others is not None and yi >= others[i]
-        above.append(bool(peak or upper))
+        above.append(bool(not neighbours or yi >= np.mean(neighbours)))
     return np.array(above, dtype=bool)
 
 
@@ -66,16 +65,14 @@ def _draw_year(ax, data: pd.DataFrame, color: str, offset: float, side: int,
     ha = "right" if side < 0 else "left"
     y = data["pct_change"].to_numpy()
     ax.plot(x, y, color=color, linewidth=2, zorder=2)
-    for xi, yi, up, sig, p in zip(x, y, label_above(y, others), data["significant"], data["p_value"]):
+    for xi, yi, up, sig in zip(x, y, label_above(y, others), data["significant"]):
         ax.scatter(xi, yi, s=64, zorder=3, linewidths=2, edgecolors=color,
                    facecolors=color if sig else SURFACE)
-        ax.annotate(f"{yi:+.1f}%", (xi, yi), textcoords="offset points", fontsize=9,
+        # short note on one line; the p-values are in the DM table
+        text = f"{yi:+.1f}%" if sig else f"{yi:+.1f}% (n.s.)"
+        ax.annotate(text, (xi, yi), textcoords="offset points", fontsize=9,
                     xytext=(6 * side, 9 if up else -9), ha=ha,
                     va="bottom" if up else "top", color=INK)
-        if not sig:
-            ax.annotate(f"n.s. ({_p_text(p)})", (xi, yi), textcoords="offset points",
-                        xytext=(6 * side, -9 if up else -23), ha=ha, va="top",
-                        fontsize=8, color=INK_MUTED)  # always below: clear of the zero line
 
 
 def plot_gap_ladder(table: pd.DataFrame, path: Path, lead: int = max(HORIZONS)) -> Path:
@@ -84,7 +81,7 @@ def plot_gap_ladder(table: pd.DataFrame, path: Path, lead: int = max(HORIZONS)) 
 
     years = sorted(table["year"].unique(), reverse=True)
     steps = table.drop_duplicates("step").sort_values("step")
-    fig, ax = plt.subplots(figsize=(8, 4.4), facecolor=SURFACE)
+    fig, ax = plt.subplots(figsize=(max(8.0, 2.3 * len(steps)), 4.4), facecolor=SURFACE)
     _style(ax)
     ax.axhline(0, color=INK, linewidth=1.2, zorder=1)
     ax.text(-0.45, 0.25, "XGBoost with the same inputs", va="bottom", ha="left",
@@ -92,7 +89,7 @@ def plot_gap_ladder(table: pd.DataFrame, path: Path, lead: int = max(HORIZONS)) 
     lo = min(table["pct_change"].min() - 2.5, -4)
     ax.axhspan(lo, 0, color=GRID, alpha=0.35, zorder=0, linewidth=0)
     ax.text(-0.45, lo + 0.4, "Chronos-2 better", fontsize=8, color=INK_MUTED, va="bottom")
-    offsets = np.linspace(-0.15, 0.15, len(years)) if len(years) > 1 else [0.0]
+    offsets = np.linspace(-0.12, 0.12, len(years)) if len(years) > 1 else [0.0]
     sides = (-1, 1) if len(years) > 1 else (1,)
     wide = table.pivot(index="step", columns="year", values="pct_change").sort_index()
     for year, color, offset, side in zip(years, YEAR_COLORS, offsets, sides):
@@ -101,7 +98,7 @@ def plot_gap_ladder(table: pd.DataFrame, path: Path, lead: int = max(HORIZONS)) 
         _draw_year(ax, table[table["year"] == year].sort_values("step"), color, offset, side,
                    others)
     ax.set_xticks(steps["step"], steps["label"])
-    ax.set_xlim(-0.5, len(steps) - 0.5)
+    ax.set_xlim(-0.6, len(steps) - 0.1)  # room for the outer labels
     ax.set_ylim(lo, table["pct_change"].max() + 2.5)
     ax.set_ylabel("MAE gap vs XGBoost (%)\npositive = Chronos-2 worse", color=INK_MUTED,
                   fontsize=9)
