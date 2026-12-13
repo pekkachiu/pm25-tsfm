@@ -151,6 +151,10 @@ DM_PAIRS = (
     ("chronos2_spatial", "xgboost_spatial"),
     ("chronos2_spatial_all", "xgboost_spatial_all"),
     ("chronos2_spatial_nwp", "xgboost_spatial_nwp"),
+    # Phase 6: fine-tuned Chronos-2 with neighbours + NWP vs without, zero-shot, and XGBoost.
+    ("chronos2_ft_spatial_nwp", "chronos2_ft_nwp"),
+    ("chronos2_ft_spatial_nwp", "chronos2_spatial_nwp"),
+    ("chronos2_ft_spatial_nwp", "xgboost_spatial_nwp"),
 )
 
 # Web demo (GitHub Pages, served from docs/): models shown and their display labels.
@@ -166,3 +170,33 @@ WEB_MODELS = {
 }
 WEB_DECIMALS = 1  # forecasts are rounded for size; metrics are computed before rounding
 REGION_ZH = {"northern": "北部", "central": "中部", "yunchianan": "雲嘉南", "kaoping": "高屏"}
+
+# "Closing the gap" figure: each Chronos-2 step against XGBoost given the same inputs.
+# (label, model, baseline); the gaps are read from the DM test tables of every test year.
+GAP_LADDER = (
+    ("Zero-shot\n(PM2.5 only)", "chronos2_uni", "xgboost"),
+    ("+ past\ncovariates", "chronos2_cov", "xgboost"),
+    ("+ NWP wind\nforecast", "chronos2_wind_nwp", "xgboost_nwp"),
+    ("Fine-tuned\n+ NWP", "chronos2_ft_nwp", "xgboost_nwp"),
+    ("Fine-tuned\n+ neighbours\n+ NWP", "chronos2_ft_spatial_nwp", "xgboost_spatial_nwp"),
+)
+
+# Key report figures (pm25.evaluation.key_figures), English labels like the other figures.
+STATION_GAP_PAIR = ("chronos2_ft_nwp", "xgboost_nwp")  # per-station: fine-tuned C2 vs XGB
+ACI_FIGURE_MODELS = {
+    "xgboost_nwp": "XGBoost + NWP",
+    "lstm_nwp": "LSTM + NWP",
+    "chronos2_uni": "Chronos-2 zero-shot",
+    "chronos2_wind_nwp": "Chronos-2 zero-shot + NWP",
+    "chronos2_ft_nwp": "Chronos-2 fine-tuned + NWP",
+}
+NOMINAL_COVERAGE = 0.8  # q10-q90 interval
+
+# Why fine-tuning hurts episodes (pm25.evaluation.ft_diagnosis): error by observed level.
+FT_DIAG_PAIR = ("chronos2_ft_nwp", "chronos2_wind_nwp")  # fine-tuned vs zero-shot, same inputs
+FT_DIAG_MODELS = {
+    "xgboost_nwp": "XGBoost + NWP",
+    "chronos2_wind_nwp": "Chronos-2 zero-shot + NWP",
+    "chronos2_ft_nwp": "Chronos-2 fine-tuned + NWP",
+}
+FT_DIAG_EDGES = (15.0, 30.5, 50.0)  # observed PM2.5 bins: <15, 15-30.5, 30.5-50, >=50

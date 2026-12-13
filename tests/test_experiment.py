@@ -143,3 +143,19 @@ def test_check_family_year_rejects_bestmatch_before_its_archive():
     check_family_year("chronos", 2024)
     with pytest.raises(ValueError, match="best_match"):
         check_family_year("nwp_bestmatch", 2024)
+
+
+def test_load_station_finetuned_attaches_neighbours(tmp_path):
+    from pm25.config import STATIONS
+    from pm25.data.io import write_station
+    from pm25.experiment import load_station
+
+    idx = pd.date_range("2025-01-01", periods=3, freq="h", tz="Asia/Taipei")
+    stations = [s for group in STATIONS.values() for s in group]
+    _write_processed(tmp_path / "processed", stations, idx)
+    (tmp_path / "nwp" / "jma_gsm").mkdir(parents=True)
+    write_station(pd.DataFrame({"fc_wind_speed": 1.5}, index=idx),
+                  tmp_path / "nwp" / "jma_gsm", "古亭")
+    df = load_station("古亭", "finetuned", tmp_path / "processed", tmp_path / "nwp")
+    assert "fc_wind_speed" in df.columns
+    assert (df["pm25_nearest1"] == stations.index("板橋")).all()

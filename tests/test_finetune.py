@@ -96,3 +96,47 @@ def test_finetune_selects_lowest_validation_loss_and_saves(tmp_path):
     assert base.calls[0]["n_train"] == 2 and base.calls[0]["n_val"] > 0
     assert (tmp_path / "ft_nwp.json").exists()
     assert not any((tmp_path / "_runs").glob("*"))  # trainer checkpoints removed
+
+
+def test_spatial_variant_adds_nearest_neighbours_and_future_wind():
+    from pm25.config import WIND_FORECAST_COVARIATES
+    from pm25.data.spatial import spatial_columns
+    from pm25.models.finetune import FINETUNE_VARIANTS
+
+    spec = FINETUNE_VARIANTS["chronos2_ft_spatial_nwp"]
+    assert set(spatial_columns("nearest")) <= set(spec.past_covariates)
+    assert spec.future_covariates == WIND_FORECAST_COVARIATES
+    # same inputs as the zero-shot chronos2_spatial_nwp, so the pair is fair
+    from pm25.experiment import make_models
+    zero_shot = {m.name: m for m in make_models("spatial_chronos")}["chronos2_spatial_nwp"]
+    assert spec.past_covariates == zero_shot._past
+    assert spec.future_covariates == zero_shot._future
+
+
+def _run(tmp_path, **kw):
+    base = _FakePipeline({1e-5: 0.4})
+    summary = finetune(base, SPEC_NWP, {"古亭": _frame()}, out_dir=tmp_path,
+                       train=("2023-12-01", "2023-12-31 23:00"),
+                       valid=("2024-01-01", "2024-01-31 23:00"), learning_rates=(1e-5,),
+                       num_steps=3, context_length=48, horizon=24, val_every_hours=48, **kw)
+    return base, summary
+
+
+def test_finetune_gradient_accumulation_keeps_effective_batch(tmp_path):
+    base, summary = _run(tmp_path, batch_size=256, grad_accum=4)
+    call = base.calls[0]
+    assert call["batch_size"] == 64 and call["gradient_accumulation_steps"] == 4
+    assert summary["batch_size"] == 256 and summary["grad_accum"] == 4
+    assert summary["learning_rates"] == [1e-5]
+
+
+def test_finetune_default_has_no_accumulation(tmp_path):
+    base, summary = _run(tmp_path)
+    assert base.calls[0]["batch_size"] == 256
+    assert "gradient_accumulation_steps" not in base.calls[0]
+    assert summary["grad_accum"] == 1
+
+
+def test_finetune_rejects_indivisible_accumulation(tmp_path):
+    with pytest.raises(ValueError, match="divisible"):
+        _run(tmp_path, batch_size=256, grad_accum=3)
